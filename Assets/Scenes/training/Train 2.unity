@@ -953,14 +953,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2437757250588568866, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
-      propertyPath: detectionLayers.m_Bits
-      value: 65
-      objectReference: {fileID: 0}
-    - target: {fileID: 3175299695947301770, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
-      propertyPath: m_Model
-      value: 
-      objectReference: {fileID: 5022602860645237092, guid: 515be24f252c448e79d19cbf6efaa429, type: 3}
     - target: {fileID: 4106563549363436705, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
       propertyPath: m_Name
       value: SpatialDroneAgent

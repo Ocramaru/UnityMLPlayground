@@ -4,9 +4,6 @@ import torch.nn.functional as F
 import math
 from dataclasses import dataclass, field
 
-from torch.distributions import Categorical
-
-
 class ResidualBlock(nn.Module):
     def __init__(self, channels, use_skip=True, use_bn=True, act=nn.SELU, dropout=0.4, groups=1, d=1):
         super().__init__()
@@ -215,6 +212,13 @@ class ResnetVAE(nn.Module):
         latent_spatial = tuple(s // (2 ** num_pools) for s in ((spatial_input,) if isinstance(spatial_input, int) else spatial_input))
         return self.latent_channels * math.prod(latent_spatial)
 
+# class LidarVAE(nn.Module):
+#     """Spatial VAE to try to encode lidar vectors into a 3 dimensional latent space"""
+#     def __init__(self, latent_channes=3, num_channels=3, act=nn.SELU, use_skips=True, use_bn=True, base_channels=32,
+#                  blocks_per_level=3, groups=1, dropout=0.4, d=1):
+#         super().__init__()
+#         self.channels = 1
+#         self.latent_channels = latent_channels
 
 class CausalSelfAttention(nn.Module):
     """Classic Causal Self-Attention module"""
@@ -264,19 +268,18 @@ class CausalSelfAttention(nn.Module):
 
 @dataclass
 class LidarCnnConfig:
-    in_channels: int = 6
+    in_channels: int = 1          # single channel (distance)
     base_channels: int = 32
     num_levels: int = 3
-    hidden: int = 64
-    kernel_size: int = 3
-    padding: int = 1
-    stride: int = 1
+    kernel_size: tuple = (3, 3)   # 2D spatial kernel
+    padding: tuple = (1, 1)
+    stride: tuple = (1, 1)
     use_bn: bool = True
     act: type = nn.GELU
     dropout: float = 0.2
 
 class LidarCnn(nn.Module):
-    """Configurable 1D CNN for LiDAR rays"""
+    """2D CNN for spatial LiDAR grid (6 directions x H rays)"""
     def __init__(self, config: LidarCnnConfig):
         super().__init__()
 
@@ -285,19 +288,19 @@ class LidarCnn(nn.Module):
 
         for i in range(config.num_levels):
             out_channels = config.base_channels * (2 ** i)
-            layers.append(nn.Conv1d(in_channels, out_channels,
+            layers.append(nn.Conv2d(in_channels, out_channels,
                                     kernel_size=config.kernel_size, stride=config.stride, padding=config.padding))
-            layers.append(nn.BatchNorm1d(out_channels) if config.use_bn else nn.Identity())
+            layers.append(nn.BatchNorm2d(out_channels) if config.use_bn else nn.Identity())
             layers.append(config.act())
-            layers.append(nn.Dropout(config.dropout) if config.dropout > 0 else nn.Identity())
+            layers.append(nn.Dropout2d(config.dropout) if config.dropout > 0 else nn.Identity())
             in_channels = out_channels
 
         self.cnn = nn.Sequential(*layers)
         self.out_channels = in_channels
 
     def forward(self, x):
-        # x: (B,C,R)
-        return self.cnn(x)  # (B, out_channels, R)
+        # x: (B, 1, 6, H) - batch, channel, directions, rays
+        return self.cnn(x)  # (B, out_channels, 6, H)
 
 @dataclass
 class StateMlpConfig:
@@ -342,22 +345,25 @@ class SensorFusionConfig:
     residual_drop: float = 0.1
 
 class SensorFusion(nn.Module):
-    """Lidar CNN + State MLP → Attention → Action"""
+    """Lidar 2D CNN + State MLP → Attention → Action"""
 
     def __init__(self, config: SensorFusionConfig):
         super().__init__()
 
-        # Lidar pathway
+        # Lidar 2D pathway
         self.lidar_cnn = LidarCnn(config.lidar_config)
+        self.lidar_pool = nn.AdaptiveAvgPool2d((1, 1))  # pool spatial dims
         self.lidar_proj = nn.Linear(self.lidar_cnn.out_channels, config.num_embeddings)
-        self.pool = nn.Sequential(
-            nn.Linear(config.num_embeddings, config.num_embeddings),
-            nn.GELU(),
-        )
 
         # State pathway
         self.state_mlp = StateMlp(config.state_config)
         self.state_proj = nn.Linear(self.state_mlp.out_dim, config.num_embeddings)
+
+        # Fusion MLP
+        self.fusion_proj = nn.Sequential(
+            nn.Linear(config.num_embeddings * 2, config.num_embeddings),
+            nn.GELU(),
+        )
 
         # Attention Fusion
         self.ln1 = nn.LayerNorm(config.num_embeddings)
@@ -371,24 +377,26 @@ class SensorFusion(nn.Module):
         )
 
     def forward(self, lidar_inputs, state_inputs, past_tokens=None):
-        # lidar_x: (B, 6, R)
+        # lidar_x: (B, 1, 6, H)
         # state_x: (B, state_dim)
         # past_tokens: (B, T, embed) or None
 
-        # Lidar -> per-ray features
-        l_out = self.lidar_cnn(lidar_inputs).transpose(1, 2)  # (B, R, out)
-        l_out = self.lidar_proj(l_out)  # (B, R, embed)
+        # Lidar 2D CNN -> pool -> project
+        l_out = self.lidar_cnn(lidar_inputs)       # (B, C, 6, H)
+        l_out = self.lidar_pool(l_out)             # (B, C, 1, 1)
+        l_out = l_out.flatten(1)                   # (B, C)
+        l_out = self.lidar_proj(l_out)             # (B, embed)
 
         # State
         s_out = self.state_mlp(state_inputs)
-        s_out = self.state_proj(s_out).unsqueeze(1)
+        s_out = self.state_proj(s_out)             # (B, embed)
 
-        # Fuse
-        x = torch.cat([s_out, l_out], 1)   # (B, R+1, embed)
-        x = self.pool(x.mean(dim=1, keepdim=True))  # (B, embed)
+        # Fuse lidar + state
+        x = torch.cat([l_out, s_out], dim=1)       # (B, embed*2)
+        x = self.fusion_proj(x).unsqueeze(1)       # (B, 1, embed)
 
         # Concat with past tokens for attention context
-        x = torch.cat([past_tokens, x], dim=1)  # (B, T+1, embed)
+        x = torch.cat([past_tokens, x], dim=1)     # (B, T+1, embed)
 
         # Causal Attention
         x = x + self.attn(self.ln1(x))

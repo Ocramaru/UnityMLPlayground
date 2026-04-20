@@ -1,0 +1,20 @@
+{
+  "buffer": {
+    "episode": 0,
+    "observations":
+    {
+      "LidarSensor": [0,0,0,1,2],
+      "StateSensor":[0,0,0,1,12,4,2],
+      "Step": 0
+    }
+  },
+  "buffer_size": 12, // total size of all observations
+  "observation_sizes":
+  {
+    "LidarSensor": 5,
+    "StateSensor": 7
+  },
+  "total_episodes": 1,
+  "total_steps": 1
+}
+

@@ -195,9 +195,17 @@ PrefabInstance:
       propertyPath: meshCollider
       value: 
       objectReference: {fileID: 665963740}
+    - target: {fileID: 3175299695947301770, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
+      propertyPath: m_Model
+      value: 
+      objectReference: {fileID: 5022602860645237092, guid: 70a4ca137d7464405ba3a5b6f213d8f6, type: 3}
     - target: {fileID: 4106563549363436705, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
       propertyPath: m_Name
       value: SpatialDroneAgent
+      objectReference: {fileID: 0}
+    - target: {fileID: 4106563549363436705, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -607,6 +615,14 @@ PrefabInstance:
       propertyPath: cardinalSensors
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5137862691246076167, guid: 3b9849a3cce604681ab9dc2a01f40e0c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5148230989090064993, guid: 3b9849a3cce604681ab9dc2a01f40e0c, type: 3}
+      propertyPath: m_Model
+      value: 
+      objectReference: {fileID: 5022602860645237092, guid: af67bd9e631944b1780b67024cc0a8ee, type: 3}
     - target: {fileID: 5721801263845820304, guid: 3b9849a3cce604681ab9dc2a01f40e0c, type: 3}
       propertyPath: m_Convex
       value: 0

@@ -114,7 +114,7 @@ class Encoder(nn.Module):
         self._memory_size = self.context_length * self.num_embeddings
 
         lidar_config = LidarCnnConfig(
-            in_channels=6,
+            in_channels=1,
             base_channels=32,
             num_levels=3,
         )
@@ -169,9 +169,9 @@ class Encoder(nn.Module):
             memories: torch.Tensor,
             sequence_length: int = 1,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        # Gather lidar -> (B, 6, R)
+        # Gather lidar -> (B, 1, 6, H) for Conv2d
         lidar_obs = [inputs[i] for i in self.lidar_indices]
-        lidar_x = torch.cat(lidar_obs, dim=1).squeeze(-1)  # has to be (B, C, R)
+        lidar_x = torch.cat(lidar_obs, dim=1).squeeze(-1).unsqueeze(1)  # (B, 6, H) -> (B, 1, 6, H)
 
         # Gather state -> (B, state_size)
         state_obs = [inputs[i].flatten(start_dim=1) for i in self.state_indices]
@@ -187,7 +187,7 @@ class Encoder(nn.Module):
 
         for t in range(sequence_length):
             enc = self.sensor_fusion(
-                lidar_x[:, t],  # (B, 6, rays_dim)
+                lidar_x[:, t],  # (B, 1, 6, H)
                 state_x[:, t],  # (B, state_dim)
                 past_tokens
             )

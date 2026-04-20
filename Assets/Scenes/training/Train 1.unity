@@ -215,6 +215,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3416763610443792212, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
+      propertyPath: resetDistance
+      value: 150
+      objectReference: {fileID: 0}
     - target: {fileID: 4106563549363436705, guid: 7b9e6ed0e52834e31b6975824c9041ff, type: 3}
       propertyPath: m_Name
       value: SpatialDroneAgent
